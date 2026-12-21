@@ -48,15 +48,11 @@ for version in $versions; do
   barrel=$node_src/$version.ts
   {
     echo "$header"
-    # One namespace per proto file: `sync` for sync_pb, `syncConnect` for the
-    # Connect service stubs next to it.
+    # One namespace per proto file: `sync` for sync_pb, which holds the messages
+    # and the service descriptors.
     (cd "$node_src" && find "utxorpc/$version" -name '*_pb.ts' | LC_ALL=C sort) | while read -r pb; do
       stem=$(basename "$pb" _pb.ts)
       echo "export * as $stem from \"./${pb%.ts}.js\";"
-      connect=${pb%_pb.ts}_connect.ts
-      if [[ -f $node_src/$connect ]]; then
-        echo "export * as ${stem}Connect from \"./${connect%.ts}.js\";"
-      fi
     done
   } > "$barrel"
   grep -q '^export' "$barrel" || fail "$barrel: no generated modules for $version"
