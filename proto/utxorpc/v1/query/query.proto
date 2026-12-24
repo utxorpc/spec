@@ -6,6 +6,7 @@ package utxorpc.v1.query;
 
 import "google/protobuf/field_mask.proto";
 import "utxorpc/v1/cardano/cardano.proto";
+import "utxorpc/v1/handshake/handshake.proto";
 
 // Represents a specific point in the blockchain.
 message ChainPoint {
@@ -19,6 +20,7 @@ message AnyChainBlock {
   bytes native_bytes = 1; // Original bytes as defined by the chain
   oneof chain {
     utxorpc.v1.cardano.Block cardano = 2; // A parsed Cardano block.
+    utxorpc.v1.handshake.Block handshake = 3; // A parsed Handshake block.
   }
 }
 
@@ -76,6 +78,7 @@ message ReadParamsResponse {
 message AnyChainStateQuery {
   oneof query {
     utxorpc.v1.cardano.StateQuery cardano = 1; // A Cardano ledger-state query.
+    utxorpc.v1.handshake.StateQuery handshake = 2; // A Handshake ledger-state query.
   }
 }
 
@@ -83,6 +86,7 @@ message AnyChainStateQuery {
 message AnyChainStateData {
   oneof result {
     utxorpc.v1.cardano.StateData cardano = 1; // A Cardano ledger-state query result.
+    utxorpc.v1.handshake.StateData handshake = 2; // A Handshake ledger-state query result.
   }
 }
 
@@ -102,6 +106,7 @@ message ReadStateResponse {
 message AnyUtxoPattern {
   oneof utxo_pattern {
     utxorpc.v1.cardano.TxOutputPattern cardano = 1;
+    utxorpc.v1.handshake.TxOutputPattern handshake = 2;
   }
 }
 
@@ -119,6 +124,7 @@ message AnyUtxoData {
   TxoRef txo_ref = 2; // Hash of the previous transaction.
   oneof parsed_state {
     utxorpc.v1.cardano.TxOutput cardano = 3; // A cardano UTxO
+    utxorpc.v1.handshake.TxOutput handshake = 5; // A Handshake UTxO
   }
   ChainPoint block_ref = 4; // The chain point that represents the block this UTxO was created in.
 }
@@ -182,6 +188,7 @@ message AnyChainTx {
   bytes native_bytes = 1; // Original bytes as defined by the chain
   oneof chain {
     utxorpc.v1.cardano.Tx cardano = 2; // A Cardano transaction.
+    utxorpc.v1.handshake.Transaction handshake = 4; // A Handshake transaction.
   }
   ChainPoint block_ref = 3; // The chain point that represents the block this transaction belongs to.
 }

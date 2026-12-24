@@ -2,7 +2,8 @@ syntax = "proto3";
 
 package utxorpc.v1.handshake;
 
-// Covenant action types for the Handshake naming system.
+// Covenant action types for the Handshake naming system. The enum is open:
+// a covenant type this list does not name decodes as its raw number.
 enum CovenantAction {
     COVENANT_ACTION_UNSPECIFIED = 0; // No covenant (regular transfer)
     COVENANT_ACTION_CLAIM = 1; // Claim a reserved legacy DNS name
@@ -18,10 +19,165 @@ enum CovenantAction {
     COVENANT_ACTION_REVOKE = 11; // Revoke a name permanently
 }
 
+// A Handshake address: a witness program version and its program hash.
+message Address {
+    uint32 version = 1; // Witness program version, 0 to 31 (31 marks a nulldata output)
+    bytes hash = 2; // Witness program hash, 2 to 40 bytes
+}
+
 // Represents a covenant attached to a transaction output.
 message Covenant {
     CovenantAction action = 1; // The covenant action type
-    repeated bytes items = 2; // Covenant data items (name hash, resource data, etc.)
+    repeated bytes items = 2; // Covenant data items exactly as committed on chain
+
+    // The items decoded for the action. Absent for COVENANT_ACTION_UNSPECIFIED
+    // and for action types this version does not decode.
+    oneof details {
+        ClaimCovenant claim = 10;
+        OpenCovenant open = 11;
+        BidCovenant bid = 12;
+        RevealCovenant reveal = 13;
+        RedeemCovenant redeem = 14;
+        RegisterCovenant register = 15;
+        UpdateCovenant update = 16;
+        RenewCovenant renew = 17;
+        TransferCovenant transfer = 18;
+        FinalizeCovenant finalize = 19;
+        RevokeCovenant revoke = 20;
+    }
+}
+
+// Claims a reserved name through a DNSSEC ownership proof. Only appears in coinbase transactions.
+message ClaimCovenant {
+    bytes name_hash = 1; // SHA3-256 hash of the name
+    uint32 height = 2; // Height the name state starts at
+    bytes name = 3; // The name being claimed
+    uint32 flags = 4; // Claim flags (weak claim)
+    bytes commit_hash = 5; // Hash of the block the claim commits to
+    uint32 commit_height = 6; // Height of the block the claim commits to
+}
+
+// Opens the auction for a name.
+message OpenCovenant {
+    bytes name_hash = 1; // SHA3-256 hash of the name
+    uint32 height = 2; // Always 0 on chain; the auction starts at the containing block
+    bytes name = 3; // The name being opened
+}
+
+// Places a blinded bid on a name.
+message BidCovenant {
+    bytes name_hash = 1; // SHA3-256 hash of the name
+    uint32 height = 2; // Height the auction opened at
+    bytes name = 3; // The name bid on
+    bytes blind = 4; // Commitment to the bid value and nonce
+}
+
+// Reveals the value behind a blinded bid.
+message RevealCovenant {
+    bytes name_hash = 1; // SHA3-256 hash of the name
+    uint32 height = 2; // Height the auction opened at
+    bytes nonce = 3; // Nonce that, with the output value, opens the blind
+}
+
+// Recovers the value of a losing bid.
+message RedeemCovenant {
+    bytes name_hash = 1; // SHA3-256 hash of the name
+    uint32 height = 2; // Height the auction opened at
+}
+
+// Registers a won name and sets its first resource data.
+message RegisterCovenant {
+    bytes name_hash = 1; // SHA3-256 hash of the name
+    uint32 height = 2; // Height the auction opened at
+    Resource resource = 3; // Resource data published for the name
+    bytes renewal_block_hash = 4; // Recent block hash proving the registration is current
+}
+
+// Replaces the resource data of a registered name.
+message UpdateCovenant {
+    bytes name_hash = 1; // SHA3-256 hash of the name
+    uint32 height = 2; // Height the auction opened at
+    Resource resource = 3; // New resource data for the name
+}
+
+// Renews ownership of a registered name.
+message RenewCovenant {
+    bytes name_hash = 1; // SHA3-256 hash of the name
+    uint32 height = 2; // Height the auction opened at
+    bytes renewal_block_hash = 3; // Recent block hash proving the renewal is current
+}
+
+// Starts transferring a name to a new address.
+message TransferCovenant {
+    bytes name_hash = 1; // SHA3-256 hash of the name
+    uint32 height = 2; // Height the auction opened at
+    Address address = 3; // Address the name is being transferred to
+}
+
+// Completes a name transfer.
+message FinalizeCovenant {
+    bytes name_hash = 1; // SHA3-256 hash of the name
+    uint32 height = 2; // Height the auction opened at
+    bytes name = 3; // The name being transferred
+    uint32 flags = 4; // Name flags (weak claim)
+    uint32 claimed = 5; // Height the name was claimed at, or 0
+    uint32 renewals = 6; // Number of renewals so far
+    bytes renewal_block_hash = 7; // Recent block hash proving the finalize is current
+}
+
+// Permanently revokes a name.
+message RevokeCovenant {
+    bytes name_hash = 1; // SHA3-256 hash of the name
+    uint32 height = 2; // Height the auction opened at
+}
+
+// DNS resource data published for a name.
+message Resource {
+    bytes raw = 1; // Resource data exactly as committed on chain
+    uint32 version = 2; // Resource serialization version
+    repeated ResourceRecord records = 3; // Decoded records, in on-chain order
+}
+
+// One record of a name's resource data.
+message ResourceRecord {
+    oneof record {
+        DsRecord ds = 1;
+        NsRecord ns = 2;
+        GlueRecord glue4 = 3;
+        GlueRecord glue6 = 4;
+        SynthRecord synth4 = 5;
+        SynthRecord synth6 = 6;
+        TextRecord text = 7;
+    }
+}
+
+// A DNSSEC delegation signer record.
+message DsRecord {
+    uint32 key_tag = 1; // Key tag of the referenced DNSKEY
+    uint32 algorithm = 2; // DNSSEC algorithm number
+    uint32 digest_type = 3; // Digest algorithm number
+    bytes digest = 4; // Digest of the referenced DNSKEY
+}
+
+// A name server record.
+message NsRecord {
+    string name = 1; // Fully qualified name server name
+}
+
+// A name server record with its glue address.
+message GlueRecord {
+    string name = 1; // Fully qualified name server name
+    bytes address = 2; // IPv4 (4 bytes) or IPv6 (16 bytes) address
+}
+
+// A name server whose name is synthesized from its address.
+message SynthRecord {
+    bytes address = 1; // IPv4 (4 bytes) or IPv6 (16 bytes) address
+}
+
+// A text record.
+message TextRecord {
+    repeated bytes items = 1; // Text strings, each up to 255 bytes
 }
 
 // Represents an input in a Handshake transaction.
@@ -30,6 +186,7 @@ message TxInput {
     uint32 output_index = 2; // Index of the output in the previous transaction
     uint32 sequence = 3; // Sequence number, used for relative timelocks
     repeated bytes witness = 4; // Witness stack items (Handshake is SegWit-only)
+    optional TxOutput as_output = 5; // The output being spent, when the server resolves it
 }
 
 // Represents an output in a Handshake transaction.
@@ -37,6 +194,7 @@ message TxOutput {
     uint64 value = 1; // Amount in dollarydoos (smallest HNS unit, 1 HNS = 1,000,000 dollarydoos)
     bytes address = 2; // Witness program address
     Covenant covenant = 3; // Covenant restricting future use of this output
+    Address parsed_address = 4; // The address as version and program hash
 }
 
 // Represents a transaction in the Handshake network.
@@ -61,8 +219,103 @@ message Block {
     bytes reserved_root = 6; // Reserved root for future layer 2 expansion
     uint32 time = 7; // Time when the block was created
     uint32 bits = 8; // Target difficulty value
-    bytes nonce = 9; // Nonce used for Proof-of-Work
+    uint32 nonce = 9; // Nonce used for Proof-of-Work
     bytes extra_nonce = 10; // Extra nonce for expanded mining search space
     bytes mask = 11; // Mask for committed block hash
     repeated Transaction tx = 12; // List of transactions included in the block
+}
+
+// LEDGER STATE
+// ============
+
+// Auction phase of a name at the queried chain point.
+enum NamePhase {
+    NAME_PHASE_UNSPECIFIED = 0; // The name has no state
+    NAME_PHASE_OPENING = 1; // Auction opened; bids are not yet accepted
+    NAME_PHASE_LOCKED = 2; // Claimed name waiting for its lockup to end
+    NAME_PHASE_BIDDING = 3; // Accepting blinded bids
+    NAME_PHASE_REVEAL = 4; // Accepting bid reveals
+    NAME_PHASE_CLOSED = 5; // Auction over; the name can be registered, updated or transferred
+    NAME_PHASE_REVOKED = 6; // The name was revoked and can be reopened later
+}
+
+// The consensus state of one name.
+message NameState {
+    bytes name_hash = 1; // SHA3-256 hash of the name
+    bytes name = 2; // The name
+    uint32 height = 3; // Height the current auction opened at
+    uint32 renewal = 4; // Height of the last registration or renewal
+    bytes owner_hash = 5; // Hash of the transaction holding the name's owner output
+    uint32 owner_index = 6; // Index of the owner output in that transaction
+    uint64 value = 7; // Second-highest bid, which the winner pays
+    uint64 highest = 8; // Highest bid
+    Resource data = 9; // Current resource data
+    uint32 transfer = 10; // Height a pending transfer started at, or 0
+    uint32 revoked = 11; // Height the name was revoked at, or 0
+    uint32 claimed = 12; // Height the name was claimed at, or 0
+    uint32 renewals = 13; // Number of renewals
+    bool registered = 14; // Whether the name has been registered
+    bool expired = 15; // Whether the name has expired
+    bool weak = 16; // Whether the name came from a weak claim
+    NamePhase phase = 17; // Auction phase at the queried chain point
+}
+
+// Looks up the state of one name.
+message GetNameState {
+    oneof key {
+        bytes name = 1; // The name
+        bytes name_hash = 2; // SHA3-256 hash of the name
+    }
+    bool include_proof = 3; // Also return an urkel proof against the tree root
+}
+
+// Result of a name state query.
+message NameStateResult {
+    bytes name_hash = 1; // SHA3-256 hash of the queried name
+    optional NameState state = 2; // Absent when the name has no state
+    bytes tree_root = 3; // Name tree root the result and proof refer to
+    optional bytes proof = 4; // Serialized urkel proof of existence or non-existence, when requested
+}
+
+// Envelope of a Handshake ledger-state query.
+message StateQuery {
+    oneof query {
+        GetNameState name_state = 1; // The state of one name.
+    }
+}
+
+// Envelope of a Handshake ledger-state query result.
+message StateData {
+    oneof result {
+        NameStateResult name_state = 1; // Result of a name state query.
+    }
+}
+
+// PATTERNS
+// ========
+
+// Pattern of an address that can be used to evaluate matching predicates.
+message AddressPattern {
+    optional uint32 version = 1; // The address should have this witness version.
+    optional bytes hash = 2; // The address should have this program hash.
+}
+
+// Pattern of a covenant that can be used to evaluate matching predicates.
+message CovenantPattern {
+    optional CovenantAction action = 1; // The covenant should have this action.
+    optional bytes name_hash = 2; // The covenant should refer to this name hash.
+}
+
+// Pattern of a tx output that can be used to evaluate matching predicates.
+message TxOutputPattern {
+    optional AddressPattern address = 1; // Match an output whose address exhibits this pattern.
+    optional CovenantPattern covenant = 2; // Match an output whose covenant exhibits this pattern.
+}
+
+// Pattern of a Tx that can be used to evaluate matching predicates.
+message TxPattern {
+    TxOutputPattern consumes = 1; // Match any input whose spent output exhibits this pattern.
+    TxOutputPattern produces = 2; // Match any output that exhibits this pattern.
+    AddressPattern has_address = 3; // Match any input or output address that exhibits this pattern.
+    CovenantPattern has_covenant = 4; // Match any input or output covenant that exhibits this pattern.
 }
