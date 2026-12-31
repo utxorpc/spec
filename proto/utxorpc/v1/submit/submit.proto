@@ -4,6 +4,7 @@ package utxorpc.v1.submit;
 
 import "google/protobuf/field_mask.proto";
 import "utxorpc/v1/cardano/cardano.proto";
+import "utxorpc/v1/handshake/handshake.proto";
 
 // Represents a transaction from any supported blockchain.
 message AnyChainTx {
@@ -54,6 +55,7 @@ message TxInMempool {
   Stage stage = 3; // The current stage of the tx
   oneof parsed_state {
     utxorpc.v1.cardano.Tx cardano = 4; // A Cardano transaction.
+    utxorpc.v1.handshake.Transaction handshake = 5; // A Handshake transaction.
   }
 }
 
@@ -80,6 +82,7 @@ message WaitForTxResponse {
 message AnyChainTxPattern {
   oneof chain {
     utxorpc.v1.cardano.TxPattern cardano = 1; // A Cardano tx pattern.
+    utxorpc.v1.handshake.TxPattern handshake = 2; // A Handshake tx pattern.
   }
 }
 

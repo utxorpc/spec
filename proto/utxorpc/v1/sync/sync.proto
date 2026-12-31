@@ -4,6 +4,7 @@ package utxorpc.v1.sync;
 
 import "google/protobuf/field_mask.proto";
 import "utxorpc/v1/cardano/cardano.proto";
+import "utxorpc/v1/handshake/handshake.proto";
 
 // Represents a reference to a specific block by a chosen combination of fields
 message BlockRef {
@@ -17,6 +18,7 @@ message AnyChainBlock {
   bytes native_bytes = 1; // Original bytes as defined by the chain
   oneof chain {
     utxorpc.v1.cardano.Block cardano = 2; // A parsed Cardano block.
+    utxorpc.v1.handshake.Block handshake = 3; // A parsed Handshake block.
   }
 }
 
