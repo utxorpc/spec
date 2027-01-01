@@ -58,15 +58,13 @@ plugins:
 
   # node
 
+  # protobuf-es v2 emits the service descriptors next to the messages, so there
+  # is no separate connect plugin. Consumers need connect-es v2.
   - plugin: es
     out: gen/node/src
     opt:
       - target=ts
-
-  - plugin: connect-es
-    out: gen/node/src
-    opt:
-      - target=ts
+      - import_extension=js
 
   - plugin: buf.build/bufbuild/protoschema-jsonschema:v0.6.0
     out: gen/jsonschema/schema

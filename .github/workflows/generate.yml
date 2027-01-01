@@ -103,13 +103,14 @@ jobs:
       - name: Setup npm
         uses: actions/setup-node@v7
         with:
-          node-version: 20.11.0
+          # protoc-gen-es 2.17 needs Node 22 or later.
+          node-version: 24.5.0
           cache: "npm"
           cache-dependency-path: "buf.gen.yaml"
 
       - name: Install node protoc plugins
         run: |
-          npm install -g @bufbuild/protoc-gen-es@v1.10 @connectrpc/protoc-gen-connect-es@v1.4
+          npm install -g @bufbuild/protoc-gen-es@2.17.0
 
       - name: Install Prost from Cargo
         uses: baptiste0928/cargo-install@v3
