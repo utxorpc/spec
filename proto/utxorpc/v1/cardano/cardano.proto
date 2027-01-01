@@ -801,7 +801,7 @@ message PParams {
   optional uint32 peras_target_committee_size = 50; // The Peras target committee size.
   optional uint64 peras_bootstrap_round = 51; // The Peras round that bootstraps voting, if set.
   RationalNumber peras_quorum_threshold_safety_margin = 52; // The Peras quorum threshold safety margin.
-  BigInt ref_inputs_cost_per_multi_asset_policy = 53; // The fee per multi-asset policy in reference inputs.
+  BigInt ref_inputs_cost_per_multi_asset_byte = 53; // The fee per byte of multi-asset overhead in reference inputs.
   BigInt ref_inputs_cost_per_datum_byte = 54; // The fee per datum byte in reference inputs.
 }
 
@@ -858,7 +858,7 @@ message PParamsUpdate {
   optional uint32 peras_target_committee_size = 50;
   PerasBootstrapRoundUpdate peras_bootstrap_round = 51;
   RationalNumber peras_quorum_threshold_safety_margin = 52;
-  BigInt ref_inputs_cost_per_multi_asset_policy = 53;
+  BigInt ref_inputs_cost_per_multi_asset_byte = 53;
   BigInt ref_inputs_cost_per_datum_byte = 54;
 }
 
@@ -1085,6 +1085,6 @@ message Genesis {
   optional uint32 peras_target_committee_size = 61;
   optional uint64 peras_bootstrap_round = 62;
   RationalNumber peras_quorum_threshold_safety_margin = 63;
-  BigInt ref_inputs_cost_per_multi_asset_policy = 64;
+  BigInt ref_inputs_cost_per_multi_asset_byte = 64;
   BigInt ref_inputs_cost_per_datum_byte = 65;
 }
